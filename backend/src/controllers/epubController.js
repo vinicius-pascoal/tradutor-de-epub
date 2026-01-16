@@ -44,15 +44,29 @@ exports.detectLanguage = async (req, res) => {
 
     const filePath = path.join(__dirname, '../../uploads', filename);
 
+    console.log(`[detectLanguage] Processando arquivo: ${filePath}`);
+
     if (!fs.existsSync(filePath)) {
+      console.error(`[detectLanguage] Arquivo não encontrado: ${filePath}`);
       return res.status(404).json({ error: 'Arquivo não encontrado' });
     }
 
     // Extrai texto do EPUB
+    console.log(`[detectLanguage] Extraindo texto do EPUB...`);
     const text = await epubService.extractText(filePath);
 
+    if (!text || text.length === 0) {
+      console.error(`[detectLanguage] Nenhum texto foi extraído do EPUB`);
+      return res.status(400).json({ error: 'Nenhum conteúdo de texto encontrado no EPUB' });
+    }
+
+    console.log(`[detectLanguage] Texto extraído: ${text.substring(0, 100)}...`);
+
     // Detecta o idioma
+    console.log(`[detectLanguage] Detectando idioma...`);
     const detectedLanguage = await languageService.detectLanguage(text);
+
+    console.log(`[detectLanguage] Idioma detectado: ${detectedLanguage.code}`);
 
     res.json({
       language: detectedLanguage.code,
@@ -60,8 +74,11 @@ exports.detectLanguage = async (req, res) => {
       confidence: detectedLanguage.confidence
     });
   } catch (error) {
-    console.error('Erro ao detectar idioma:', error);
-    res.status(500).json({ error: 'Erro ao detectar idioma', details: error.message });
+    console.error('[detectLanguage] Erro:', error);
+    res.status(500).json({
+      error: 'Erro ao detectar idioma',
+      details: error.message
+    });
   }
 };
 

@@ -1,5 +1,3 @@
-const franc = require('franc');
-
 /**
  * Mapeamento de códigos ISO 639-3 (franc) para ISO 639-1
  */
@@ -87,8 +85,20 @@ const languageNames = {
  */
 exports.detectLanguage = async (text) => {
   try {
+    console.log(`[languageService] Importando franc...`);
+
+    // Importa dinamicamente franc (ES Module)
+    // franc exporta como named export, não como default
+    const { franc } = await import('franc');
+
+    console.log(`[languageService] Franc importado com sucesso`);
+    console.log(`[languageService] Tipo de franc:`, typeof franc);
+    console.log(`[languageService] Detectando idioma para texto de ${text.length} caracteres...`);
+
     // Usa a biblioteca franc para detectar o idioma
     const detectedLang = franc(text, { minLength: 10 });
+
+    console.log(`[languageService] Idioma detectado (código ISO 639-3): ${detectedLang}`);
 
     if (detectedLang === 'und') {
       throw new Error('Não foi possível detectar o idioma');
@@ -98,13 +108,15 @@ exports.detectLanguage = async (text) => {
     const langCode = languageMap[detectedLang] || detectedLang;
     const langName = languageNames[langCode] || langCode;
 
+    console.log(`[languageService] Convertido para ISO 639-1: ${langCode}`);
+
     return {
       code: langCode,
       name: langName,
       confidence: 0.9 // franc não fornece confiança, valor estimado
     };
   } catch (error) {
-    console.error('Erro ao detectar idioma:', error);
+    console.error('[languageService] Erro ao detectar idioma:', error);
     throw new Error('Não foi possível detectar o idioma do texto');
   }
 };

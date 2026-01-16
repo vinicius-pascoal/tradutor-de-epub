@@ -35,7 +35,21 @@ const upload = multer({
 });
 
 // Rotas
-router.post('/upload', upload.single('epub'), epubController.uploadEpub);
+router.post('/upload', (req, res, next) => {
+  upload.single('epub')(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      console.error('Erro do Multer:', err.message);
+      if (err.code === 'FILE_TOO_LARGE') {
+        return res.status(413).json({ error: 'Arquivo muito grande', details: err.message });
+      }
+      return res.status(400).json({ error: 'Erro no upload', details: err.message });
+    } else if (err) {
+      console.error('Erro no upload:', err.message);
+      return res.status(400).json({ error: 'Erro no upload', details: err.message });
+    }
+    epubController.uploadEpub(req, res);
+  });
+});
 router.post('/detect-language', epubController.detectLanguage);
 router.post('/translate', epubController.translateEpub);
 router.get('/download/:filename', epubController.downloadEpub);

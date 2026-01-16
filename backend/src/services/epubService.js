@@ -9,28 +9,62 @@ const translationService = require('./translationService');
  */
 exports.extractText = async (epubPath) => {
   try {
+    console.log(`[epubService.extractText] Iniciando leitura do arquivo: ${epubPath}`);
+    
     const data = await fs.readFile(epubPath);
+    console.log(`[epubService.extractText] Arquivo lido: ${data.length} bytes`);
+    
     const zip = await JSZip.loadAsync(data);
+    console.log(`[epubService.extractText] ZIP carregado com sucesso`);
 
     let textContent = '';
     const maxChars = 10000; // Limita a quantidade de texto para detecção
 
     // Procura por arquivos HTML/XHTML dentro do EPUB
-    for (const filename in zip.files) {
-      if (filename.match(/\.(html|xhtml|htm)$/i)) {
-        const content = await zip.files[filename].async('string');
-        // Remove tags HTML
-        const text = content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-        textContent += text + ' ';
+    const files = Object.keys(zip.files);
+    console.log(`[epubService.extractText] Total de arquivos no ZIP: ${files.length}`);
+    
+    const htmlFiles = files.filter(f => f.match(/\.(html|xhtml|htm)$/i) && !zip.files[f].dir);
+    console.log(`[epubService.extractText] Arquivos HTML encontrados: ${htmlFiles.length}`);
 
-        if (textContent.length > maxChars) break;
+    for (const filename of htmlFiles) {
+      try {
+        console.log(`[epubService.extractText] Processando: ${filename}`);
+        const content = await zip.files[filename].async('string');
+        
+        // Remove tags HTML e scripts
+        const text = content
+          .replace(/<script[^>]*>.*?<\/script>/gi, '')
+          .replace(/<style[^>]*>.*?<\/style>/gi, '')
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (text.length > 0) {
+          console.log(`[epubService.extractText] Texto extraído: ${text.substring(0, 50)}... (${text.length} chars)`);
+          textContent += text + ' ';
+        }
+
+        if (textContent.length > maxChars) {
+          console.log(`[epubService.extractText] Limite de caracteres atingido`);
+          break;
+        }
+      } catch (err) {
+        console.warn(`[epubService.extractText] Erro ao processar ${filename}:`, err.message);
+        continue;
       }
+    }
+
+    console.log(`[epubService.extractText] Total de texto extraído: ${textContent.length} caracteres`);
+
+    if (textContent.length === 0) {
+      throw new Error('Nenhum conteúdo de texto encontrado no EPUB');
     }
 
     return textContent.substring(0, maxChars);
   } catch (error) {
-    console.error('Erro ao extrair texto do EPUB:', error);
-    throw new Error('Não foi possível extrair texto do EPUB');
+    console.error('[epubService.extractText] Erro:', error);
+    throw error;
   }
 };
 
@@ -43,15 +77,22 @@ exports.translateEpub = async (inputPath, targetLanguage, sourceLanguage) => {
     const zip = await JSZip.loadAsync(data);
 
     // Processa cada arquivo HTML/XHTML
-    for (const filename in zip.files) {
-      if (filename.match(/\.(html|xhtml|htm)$/i)) {
-        const content = await zip.files[filename].async('string');
+    const files = Object.keys(zip.files);
 
-        // Traduz o conteúdo HTML preservando as tags
-        const translatedContent = await translateHtmlContent(content, targetLanguage, sourceLanguage);
+    for (const filename of files) {
+      if (filename.match(/\.(html|xhtml|htm)$/i) && !zip.files[filename].dir) {
+        try {
+          const content = await zip.files[filename].async('string');
 
-        // Atualiza o arquivo no ZIP
-        zip.file(filename, translatedContent);
+          // Traduz o conteúdo HTML preservando as tags
+          const translatedContent = await translateHtmlContent(content, targetLanguage, sourceLanguage);
+
+          // Atualiza o arquivo no ZIP
+          zip.file(filename, translatedContent);
+        } catch (err) {
+          console.warn(`Erro ao traduzir arquivo ${filename}:`, err.message);
+          // Continua com o próximo arquivo mesmo se houver erro
+        }
       }
     }
 
