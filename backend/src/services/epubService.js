@@ -22,14 +22,11 @@ exports.extractText = async (epubPath) => {
 
     // Procura por arquivos HTML/XHTML dentro do EPUB
     const files = Object.keys(zip.files);
-    console.log(`[epubService.extractText] Total de arquivos no ZIP: ${files.length}`);
-
     const htmlFiles = files.filter(f => f.match(/\.(html|xhtml|htm)$/i) && !zip.files[f].dir);
-    console.log(`[epubService.extractText] Arquivos HTML encontrados: ${htmlFiles.length}`);
+    console.log(`[epubService.extractText] Processando ${htmlFiles.length} arquivos HTML`);
 
     for (const filename of htmlFiles) {
       try {
-        console.log(`[epubService.extractText] Processando: ${filename}`);
         const content = await zip.files[filename].async('string');
 
         // Remove tags HTML e scripts
@@ -41,12 +38,10 @@ exports.extractText = async (epubPath) => {
           .trim();
 
         if (text.length > 0) {
-          console.log(`[epubService.extractText] Texto extraído: ${text.substring(0, 50)}... (${text.length} chars)`);
           textContent += text + ' ';
         }
 
         if (textContent.length > maxChars) {
-          console.log(`[epubService.extractText] Limite de caracteres atingido`);
           break;
         }
       } catch (err) {
@@ -76,25 +71,32 @@ exports.translateEpub = async (inputPath, targetLanguage, sourceLanguage) => {
     const data = await fs.readFile(inputPath);
     const zip = await JSZip.loadAsync(data);
 
-    // Processa cada arquivo HTML/XHTML
+    // Processa cada arquivo HTML/XHTML em paralelo para maior velocidade
     const files = Object.keys(zip.files);
+    const htmlFiles = files.filter(f => f.match(/\.(html|xhtml|htm)$/i) && !zip.files[f].dir);
 
-    for (const filename of files) {
-      if (filename.match(/\.(html|xhtml|htm)$/i) && !zip.files[filename].dir) {
-        try {
-          const content = await zip.files[filename].async('string');
+    console.log(`[translateEpub] Processando ${htmlFiles.length} arquivos HTML em paralelo`);
 
-          // Traduz o conteúdo HTML preservando as tags
-          const translatedContent = await translateHtmlContent(content, targetLanguage, sourceLanguage);
-
-          // Atualiza o arquivo no ZIP
-          zip.file(filename, translatedContent);
-        } catch (err) {
-          console.warn(`Erro ao traduzir arquivo ${filename}:`, err.message);
-          // Continua com o próximo arquivo mesmo se houver erro
-        }
+    const translationPromises = htmlFiles.map(async (filename) => {
+      try {
+        const content = await zip.files[filename].async('string');
+        const translatedContent = await translateHtmlContent(content, targetLanguage, sourceLanguage);
+        return { filename, translatedContent, success: true };
+      } catch (err) {
+        console.warn(`Erro ao traduzir arquivo ${filename}:`, err.message);
+        return { filename, translatedContent: null, success: false };
       }
-    }
+    });
+
+    // Aguarda todas as traduções em paralelo
+    const results = await Promise.all(translationPromises);
+
+    // Atualiza os arquivos no ZIP
+    results.forEach(({ filename, translatedContent, success }) => {
+      if (success && translatedContent) {
+        zip.file(filename, translatedContent);
+      }
+    });
 
     // Gera o novo arquivo EPUB com nome baseado no arquivo original
     // Remove o timestamp do nome se existir (formato: timestamp-randomid_originalname.epub)

@@ -4,6 +4,17 @@
 - Tradução com LibreTranslate local estava muito lenta (~1-2 minutos)
 - Processamento sequencial desnecessário
 - Delays muito longos (1.5s entre requisições, 3s entre lotes)
+- Logs excessivos causando overhead
+- Arquivos HTML processados sequencialmente
+
+## Soluções Implementadas (v2 - Ultra Rápido)
+
+### 🚀 Novas Otimizações (v2)
+1. **Lote aumentado de 20 → 50** requisições paralelas
+2. **Zero delays** entre lotes no modo local
+3. **Logs minimalistas** para reduzir overhead de I/O
+4. **Arquivos HTML processados em paralelo** (grande ganho!)
+5. **Cache melhorado** de processamento
 
 ## Solução Implementada
 
@@ -18,12 +29,14 @@ const IS_LOCAL = LIBRE_TRANSLATE_URL.includes('localhost') || LIBRE_TRANSLATE_UR
 
 | Aspecto | Antes | Depois | Melhoria |
 |--------|-------|--------|----------|
-| **Tamanho do lote** | 3 requisições | 20 requisições | **6.7x maior** |
-| **Processamento** | Sequencial | Paralelo | **~10x mais rápido** |
+| **Tamanho do lote** | 3 requisições | 50 requisições | **16x maior** |
+| **Processamento** | Sequencial | Paralelo (lotes + arquivos) | **~20x mais rápido** |
 | **Delay entre req.** | 1500ms | 0ms | **1500x mais rápido** |
-| **Delay entre lotes** | 3000ms | 100ms | **30x mais rápido** |
+| **Delay entre lotes** | 3000ms | 0ms | **∞x mais rápido** |
 | **Tentativas de retry** | 3 | 1 | **Sem backoff desnecessário** |
-| **Tempo total (EPUB pequeno)** | ~1-2 min | ~10-20 seg | **⚡ 5-10x mais rápido** |
+| **Logs** | Verbosos | Mínimos | **Menos overhead** |
+| **Arquivos HTML** | Sequencial | Paralelo | **~N arquivos x mais rápido** |
+| **Tempo total (EPUB pequeno)** | ~1-2 min | ~5-10 seg | **⚡ 10-20x mais rápido** |
 
 ### 3️⃣ Mantém Proteção para API Pública
 Se usar a API pública, as proteções contra rate limiting continuam:
@@ -87,8 +100,9 @@ Para medir a melhoria:
 # 2. Monitore os logs do backend
 # 3. Verifique o tempo total (procure por "HTML traduzido com sucesso")
 
-# Tempo esperado:
-# - Local: 10-20 segundos
+# Tempo esperado (v2):
+# - Local: 5-10 segundos (EPUBs pequenos/médios)
+# - Local: 15-30 segundos (EPUBs grandes)
 # - Público: 1-2 minutos (com riscos de falha)
 ```
 

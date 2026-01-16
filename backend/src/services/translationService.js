@@ -25,11 +25,10 @@ exports.translate = async (text, targetLanguage, sourceLanguage = 'auto', retrie
       if (attempt > 0) {
         // Reduzir delays para LibreTranslate local
         const backoffDelay = IS_LOCAL ? 200 : Math.pow(2, attempt) * 1000;
-        console.log(`[translationService.translate] Tentativa ${attempt + 1}/${retries + 1} após ${backoffDelay}ms...`);
         await new Promise(resolve => setTimeout(resolve, backoffDelay));
       }
 
-      console.log(`[translationService.translate] Traduzindo: "${text.substring(0, 50)}..." de ${sourceLanguage} para ${targetLanguage}`);
+      // Log apenas em modo debug ou em caso de erro
 
       const response = await fetch(`${LIBRE_TRANSLATE_URL}/translate`, {
         method: 'POST',
@@ -58,7 +57,6 @@ exports.translate = async (text, targetLanguage, sourceLanguage = 'auto', retrie
       }
 
       const data = await response.json();
-      console.log(`[translationService.translate] ✓ Tradução sucesso`);
       return data.translatedText;
     } catch (error) {
       lastError = error;
@@ -80,7 +78,7 @@ exports.translateBatch = async (texts, targetLanguage, sourceLanguage = 'auto') 
     console.log(`[translationService.translateBatch] Iniciando tradução de ${texts.length} textos para ${targetLanguage}`);
 
     // Otimizar tamanho do lote e estratégia conforme o tipo de API
-    const batchSize = IS_LOCAL ? 20 : 3; // 20 para local, 3 para pública
+    const batchSize = IS_LOCAL ? 50 : 3; // 50 para local (mais rápido), 3 para pública
     const results = [];
     let failedCount = 0;
 
@@ -101,10 +99,10 @@ exports.translateBatch = async (texts, targetLanguage, sourceLanguage = 'auto') 
         const batchResults = await Promise.all(batchPromises);
         results.push(...batchResults);
 
-        // Pequeno delay entre lotes (apenas para não sobrecarregar)
-        if (i + batchSize < texts.length) {
-          await new Promise(resolve => setTimeout(resolve, 100));
-        }
+        // Sem delay no modo local para máxima velocidade
+        // if (i + batchSize < texts.length) {
+        //   await new Promise(resolve => setTimeout(resolve, 100));
+        // }
       } else {
         // Para API pública: processar sequencialmente com delays
         for (const text of batch) {
