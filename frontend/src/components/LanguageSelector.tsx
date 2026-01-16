@@ -62,7 +62,8 @@ export default function LanguageSelector({
         sourceLanguage: detectedLanguage,
       });
 
-      const downloadUrl = `${apiUrl}${response.data.downloadUrl}`;
+      // Monta a URL de download corretamente sem duplicar /api
+      const downloadUrl = `${apiUrl.replace('/api', '')}/api/epub${response.data.downloadUrl}`;
       onTranslationComplete(downloadUrl);
     } catch (err: any) {
       console.error('Erro ao traduzir:', err);

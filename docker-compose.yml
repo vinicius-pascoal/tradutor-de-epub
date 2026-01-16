@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    container_name: libretranslate
+    ports:
+      - "5000:5000"
+    environment:
+      # Otimizações de performance
+      - WORKERS=4
+      - THREADS=8
+      - DISABLE_TELEMETRY=1
+    volumes:
+      # Persistir dados entre reinicializações (opcional)
+      - libretranslate_data:/home/libretranslate/.local
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  libretranslate_data:

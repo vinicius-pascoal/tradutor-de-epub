@@ -52,6 +52,12 @@ npm install
 cp .env.example .env
 ```
 
+> ⚠️ **IMPORTANTE**: A API pública do LibreTranslate tem rate limiting muito agressivo. Para **traduzir arquivos grandes RAPIDAMENTE**, recomenda-se instalar o LibreTranslate localmente. Veja [LIBRETRANSLATE-LOCAL.md](LIBRETRANSLATE-LOCAL.md) para mais detalhes.
+>
+> **Diferença de performance:**
+> - 🐢 API Pública: ~1-2 minutos por EPUB + muitas falhas
+> - ⚡ LibreTranslate Local: ~10-20 segundos por EPUB + 100% confiável
+
 3. Instale as dependências do frontend:
 ```bash
 cd ../frontend

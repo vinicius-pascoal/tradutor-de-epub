@@ -109,7 +109,7 @@ exports.translateEpub = async (req, res) => {
     res.json({
       message: 'Tradução concluída com sucesso',
       filename: outputFilename,
-      downloadUrl: `/api/epub/download/${outputFilename}`
+      downloadUrl: `/download/${outputFilename}`
     });
   } catch (error) {
     console.error('Erro ao traduzir:', error);
